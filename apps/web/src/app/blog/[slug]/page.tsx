@@ -9,6 +9,7 @@ import {
 import { createDocDataAttribute } from '@/lib/sanity/dataAttribute';
 import { formatDate } from '@/lib/formatDate';
 import { urlForImage } from '@/lib/sanity/image';
+import { BlogBookingCta } from '@/components/organisms/BlogBookingCta';
 import { RelatedGuides } from '@/components/organisms/RelatedGuides';
 import { pickGuides } from '@/lib/blog/pickGuides';
 import { getAllBlogPosts, getAllBlogPostSlugs, getBlogPostBySlug } from '@/lib/sanity/queries/blog';
@@ -213,6 +214,7 @@ export default async function BlogPostPage(props: { params: Promise<RouteParams>
             />
           </div>
         </article>
+        <BlogBookingCta />
       </div>
       <RelatedGuides posts={moreGuides} heading="More car care guides" eyebrow="Keep reading" />
     </>

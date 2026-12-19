@@ -23,9 +23,15 @@ export function Reviews({
   eyebrow,
   heading,
   rating,
+  reviewCount,
   quotes,
   googleReviewsUrl,
 }: ReviewsSectionProps) {
+  // toFixed keeps a whole-number rating reading as "5.0", not "5".
+  const ratingLabel = typeof rating === 'number' ? rating.toFixed(1) : '';
+  const countLabel =
+    reviewCount > 0 ? `${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'}` : null;
+
   return (
     <section id="reviews" aria-labelledby="reviews-heading" className="bg-paper border-t border-line">
       <div className="max-w-[1200px] mx-auto py-20 px-6">
@@ -45,15 +51,15 @@ export function Reviews({
           </div>
           <div
             role="img"
-            aria-label={`Rated ${rating} out of 5 stars on Google`}
+            aria-label={`Rated ${ratingLabel} out of 5 stars on Google${countLabel ? `, ${countLabel}` : ''}`}
             className="flex items-center gap-[10px]"
           >
             <Stars size={20} />
             <span aria-hidden="true" className="font-sans font-bold text-[22px] text-ink1">
-              {rating}
+              {ratingLabel}
             </span>
             <span aria-hidden="true" className="text-sm text-muted">
-              on Google
+              on Google{countLabel && ` · ${countLabel}`}
             </span>
           </div>
         </div>

@@ -16,6 +16,7 @@ import { baseUrl } from '@/lib/seo/baseUrl';
 const DEFAULT_SITE_NAME = 'AR Mobile Detailing';
 import { SiteHeader } from '@/components/organisms/SiteHeader';
 import { SiteFooter } from '@/components/organisms/SiteFooter';
+import { MobileBookingBar } from '@/components/organisms/MobileBookingBar';
 import './globals.css';
 
 const outfit = Outfit({
@@ -92,6 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           phoneNumber={siteSettings?.phoneNumber ?? null}
           phoneDisplay={siteSettings?.phoneDisplay ?? null}
         />
+        <MobileBookingBar phoneNumber={siteSettings?.phoneNumber ?? null} />
         <SanityLive />
         {isDraftMode && <VisualEditing />}
         <Analytics />
