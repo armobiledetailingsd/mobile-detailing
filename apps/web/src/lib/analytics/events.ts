@@ -1,9 +1,13 @@
-import { sendGAEvent } from '@next/third-parties/google';
+import { sendGTMEvent } from '@next/third-parties/google';
 
-// Thin wrapper so call sites don't need to guard against SSR/pre-hydration —
-// sendGAEvent no-ops safely client-side once gtag is loaded, but this keeps
-// the guard in one place instead of repeated at every call site.
+// Pushes a GTM custom event ({ event, ...params }) onto the dataLayer. GTM
+// forwards these to GA4 via a "Custom Event" trigger plus a GA4 Event tag.
+//
+// Use sendGTMEvent, not sendGAEvent: the site loads <GoogleTagManager>, not
+// <GoogleAnalytics>, and sendGAEvent silently no-ops unless the latter is
+// mounted. sendGTMEvent also creates the dataLayer if GTM hasn't loaded yet,
+// so events fired before the container script arrives are queued, not lost.
 export function trackEvent(name: string, params: Record<string, string | number | boolean> = {}) {
   if (typeof window === 'undefined') return;
-  sendGAEvent('event', name, params);
+  sendGTMEvent({ event: name, ...params });
 }
