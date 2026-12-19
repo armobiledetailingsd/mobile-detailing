@@ -15,6 +15,9 @@ type Step = 'package' | 'contact' | 'schedule' | 'pay';
 type BookingFlowProps = {
   calendlyUrls: Partial<Record<PackageSlug, string>>;
   stripeDepositLink: string;
+  // Display string from the homepage deposit callout, e.g. "$25". Optional so
+  // the flow still works if that section is removed.
+  depositAmount?: string;
   // E.164, used for the text-us fallback when a ZIP isn't covered.
   textPhoneNumber: string;
   initialPackage?: PackageSlug;
@@ -92,6 +95,7 @@ const INPUT_STYLE = {
 export function BookingFlow({
   calendlyUrls,
   stripeDepositLink,
+  depositAmount,
   textPhoneNumber,
   initialPackage,
   initialZip,
@@ -527,7 +531,11 @@ export function BookingFlow({
               }, REDIRECT_RESET_MS);
             }}
           >
-            {isRedirecting ? 'Redirecting…' : 'Pay your deposit'}
+            {isRedirecting
+              ? 'Redirecting…'
+              : depositAmount
+                ? `Pay your ${depositAmount} deposit`
+                : 'Pay your deposit'}
           </Button>
         </>
       )}
