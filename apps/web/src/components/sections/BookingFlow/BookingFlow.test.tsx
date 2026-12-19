@@ -107,23 +107,55 @@ describe('BookingFlow contact step', () => {
     expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
   });
 
-  it('marks the invalid field and announces the contact error to assistive tech', async () => {
+  it('marks the invalid field and ties its message to it for assistive tech', async () => {
     render(<BookingFlow {...PROPS} initialPackage="silver" />);
     await fillContact({ email: 'not-an-email' });
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(/valid email/i);
+    const message = screen.getByText(/valid email/i);
     const emailInput = screen.getByLabelText(/email/i);
     const zipInput = screen.getByLabelText(/zip/i);
     expect(emailInput).toHaveAttribute('aria-invalid', 'true');
-    expect(emailInput).toHaveAttribute('aria-describedby', alert.id);
+    expect(emailInput).toHaveAttribute('aria-describedby', message.id);
+    expect(emailInput).toHaveFocus();
     expect(zipInput).toHaveAttribute('aria-invalid', 'false');
-    expect(zipInput).toHaveAttribute('aria-describedby', alert.id);
+    expect(zipInput).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('shows every problem at once, each next to its own field', async () => {
+    const user = userEvent.setup();
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(screen.getByText(/enter your name/i)).toBeInTheDocument();
+    expect(screen.getByText(/valid email/i)).toBeInTheDocument();
+    expect(screen.getByText(/valid phone/i)).toBeInTheDocument();
+    expect(screen.getByText(/5-digit zip/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/name/i)).toHaveFocus();
+    expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
+  });
+
+  it('requires a name', async () => {
+    const user = userEvent.setup();
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await user.type(screen.getByLabelText(/email/i), 'sam@example.com');
+    await user.type(screen.getByLabelText(/phone/i), '760-555-1234');
+    await user.type(screen.getByLabelText(/zip/i), GOOD_ZIP);
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(screen.getByText(/enter your name/i)).toBeInTheDocument();
+    expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
+  });
+
+  it('clears a field error once the visitor edits that field', async () => {
+    const user = userEvent.setup();
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    await user.type(screen.getByLabelText(/name/i), 'S');
+    expect(screen.queryByText(/enter your name/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/valid email/i)).toBeInTheDocument();
   });
 
   it('requires a phone number', async () => {
     render(<BookingFlow {...PROPS} initialPackage="silver" />);
     await fillContact({ phone: '' });
-    expect(screen.getByRole('alert')).toHaveTextContent(/valid phone/i);
+    expect(screen.getByText(/valid phone/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/phone/i)).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
   });
@@ -131,7 +163,7 @@ describe('BookingFlow contact step', () => {
   it('blocks progress on an invalid phone number', async () => {
     render(<BookingFlow {...PROPS} initialPackage="silver" />);
     await fillContact({ phone: '555-1234' });
-    expect(screen.getByRole('alert')).toHaveTextContent(/valid phone/i);
+    expect(screen.getByText(/valid phone/i)).toBeInTheDocument();
     expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
   });
 
@@ -475,7 +507,7 @@ describe('lead notification hardening', () => {
   it('asks for a 5-digit ZIP instead of showing the outside-area fallback, and sends nothing (#4)', async () => {
     render(<BookingFlow {...PROPS} initialPackage="silver" />);
     await fillContact({ zip: '9200' });
-    expect(screen.getByRole('alert')).toHaveTextContent(/5-digit zip/i);
+    expect(screen.getByText(/5-digit zip/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /text us/i })).not.toBeInTheDocument();
     expect(submitLead).not.toHaveBeenCalled();
   });
@@ -520,5 +552,38 @@ describe('lead notification hardening', () => {
     await user.type(phone, '760-555-9999');
     await user.click(screen.getByRole('button', { name: /continue/i }));
     expect(submitLead).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('hydration', () => {
+  it('hydrates server HTML without a mismatch when saved progress exists', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { hydrateRoot } = await import('react-dom/client');
+    // The server has no sessionStorage, so its HTML is always the fresh flow.
+    const html = renderToString(<BookingFlow {...PROPS} />);
+    sessionStorage.setItem(
+      'booking-flow-state',
+      JSON.stringify({
+        step: 'schedule',
+        selected: 'silver',
+        name: 'Sam Jones',
+        email: 'sam@example.com',
+        phone: '760-555-1234',
+        zip: GOOD_ZIP,
+        savedAt: Date.now(),
+      }),
+    );
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    container.innerHTML = html;
+    const onRecoverableError = vi.fn();
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    await act(async () => {
+      root = hydrateRoot(container, <BookingFlow {...PROPS} />, { onRecoverableError });
+    });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container).toHaveTextContent(/step 3 of 3/i);
+    act(() => root?.unmount());
+    container.remove();
   });
 });
