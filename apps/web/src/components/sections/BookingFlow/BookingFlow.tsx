@@ -111,16 +111,16 @@ export function BookingFlow({
   const [name, setName] = useState(restored?.name ?? '');
   const [email, setEmail] = useState(restored?.email ?? '');
   const [phone, setPhone] = useState(restored?.phone ?? '');
-  const [zip, setZip] = useState(restored?.zip || initialZip || '');
+  const [zip, setZip] = useState(initialZip || restored?.zip || '');
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'email' | 'phone' | 'zip' | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const errorId = 'contact-form-error';
   const hasTrackedScheduleRef = useRef(false);
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Honeypot (see LeadInput.company) and the last lead sent, so resubmitting
-  // the same details (e.g. after "Change") doesn't email the owner twice.
-  const [company, setCompany] = useState('');
+  // Honeypot (see LeadInput.honeypot) and the contact (email + phone) last
+  // emailed to the owner: corrections to name, ZIP or package don't re-send.
+  const [honeypot, setHoneypot] = useState('');
   const lastLeadKeyRef = useRef<string | null>(null);
   const isPayingRef = useRef(false);
   const redirectResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -193,15 +193,21 @@ export function BookingFlow({
       phone: phone.trim(),
       zip: zip.trim().slice(0, 5),
       package: selected ?? '',
-      company,
+      honeypot,
     };
-    const key = JSON.stringify(lead);
+    const key = `${lead.email.toLowerCase()}|${normalizeUsPhone(lead.phone)}`;
     if (lastLeadKeyRef.current === key) return;
     lastLeadKeyRef.current = key;
-    submitLead(lead).catch(() => {
-      // Allow a retry on the next submit if this one didn't go through.
-      lastLeadKeyRef.current = null;
-    });
+    // Allow a retry on the next submit if this one wasn't delivered, whether
+    // the server reported it (ok: false) or the request itself failed.
+    const allowRetry = () => {
+      if (lastLeadKeyRef.current === key) lastLeadKeyRef.current = null;
+    };
+    submitLead(lead)
+      .then((result) => {
+        if (!result?.ok) allowRetry();
+      })
+      .catch(allowRetry);
   }
 
   function submitContact() {
@@ -215,10 +221,16 @@ export function BookingFlow({
       setErrorField('phone');
       return;
     }
-    // Email + phone are valid, so this is a reachable lead: notify the owner
-    // now, before the ZIP check, because uncovered ZIPs are worth a text too.
+    if (!/^\d{5}$/.test(zip.trim())) {
+      setError('Please enter a 5-digit ZIP code.');
+      setErrorField('zip');
+      return;
+    }
+    // Email, phone and ZIP are well-formed, so this is a reachable lead:
+    // notify the owner now, before the coverage check, because uncovered ZIPs
+    // are worth a text too.
     notifyOwner();
-    if (!isServiceableZip(zip.trim().slice(0, 5))) {
+    if (!isServiceableZip(zip.trim())) {
       setError('That ZIP is outside our usual area, but we may still be able to come out.');
       setErrorField('zip');
       return;
@@ -295,15 +307,18 @@ export function BookingFlow({
           >
             {/* Honeypot: off-screen and skipped by keyboard and screen readers. */}
             <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+              {/* Meaningless name/label and an unrecognized autocomplete token, so
+                  autofill and password managers never fill it for real people
+                  (Chrome ignores autocomplete="off"). */}
               <label>
-                Company
+                Leave blank
                 <input
                   type="text"
-                  name="company"
+                  name="hp_x9"
                   tabIndex={-1}
-                  autoComplete="off"
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
+                  autoComplete="hp-ignore"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
                 />
               </label>
             </div>
@@ -384,7 +399,7 @@ export function BookingFlow({
                 <Icon name="x" size={16} className="text-error shrink-0 mt-[2px]" />
                 <span className="text-[14px] text-error">
                   {error}
-                  {errorField === 'zip' && (
+                  {errorField === 'zip' && /^\d{5}$/.test(zip.trim()) && (
                     <>
                       {' '}
                       <TrackedLink

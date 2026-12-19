@@ -414,7 +414,7 @@ describe('lead notification', () => {
       phone: '760-555-1234',
       zip: GOOD_ZIP,
       package: 'silver',
-      company: '',
+      honeypot: '',
     });
     expect(screen.getByText(/step 2 of 2/i)).toBeInTheDocument();
   });
@@ -444,5 +444,81 @@ describe('lead notification', () => {
     render(<BookingFlow {...PROPS} initialPackage="silver" />);
     await fillContact();
     expect(screen.getByText(/step 2 of 2/i)).toBeInTheDocument();
+  });
+});
+
+describe('lead notification hardening', () => {
+  beforeEach(() => {
+    vi.mocked(submitLead).mockReset().mockResolvedValue({ ok: true });
+    sessionStorage.clear();
+  });
+
+  it('uses a honeypot that browser autofill will not match (#2)', () => {
+    const { container } = render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    const hp = container.querySelector('input[tabindex="-1"]') as HTMLInputElement;
+    expect(hp).not.toBeNull();
+    expect(hp.name).not.toMatch(/company|organi[sz]ation|name|email|phone|tel|address|url|website/i);
+    expect(hp.getAttribute('autocomplete')).not.toBe('off');
+    expect(screen.queryByLabelText(/company/i)).not.toBeInTheDocument();
+  });
+
+  it('retries a lead the server could not send when the visitor resubmits (#3)', async () => {
+    vi.mocked(submitLead).mockResolvedValueOnce({ ok: false });
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '90210' });
+    await act(async () => {});
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(submitLead).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for a 5-digit ZIP instead of showing the outside-area fallback, and sends nothing (#4)', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '9200' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/5-digit zip/i);
+    expect(screen.queryByRole('link', { name: /text us/i })).not.toBeInTheDocument();
+    expect(submitLead).not.toHaveBeenCalled();
+  });
+
+  it('prefers the ZIP just checked in the hero over one saved from an earlier visit (#8)', () => {
+    sessionStorage.setItem(
+      'booking-flow-state',
+      JSON.stringify({
+        step: 'contact',
+        selected: 'silver',
+        name: '',
+        email: '',
+        phone: '',
+        zip: '92010',
+        savedAt: Date.now(),
+      }),
+    );
+    render(<BookingFlow {...PROPS} initialPackage="silver" initialZip="92008" />);
+    expect(screen.getByLabelText(/zip/i)).toHaveValue('92008');
+  });
+
+  it('sends one email per contact, not one per correction (#9)', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '90210' });
+    const user = userEvent.setup();
+    const zip = screen.getByLabelText(/zip/i);
+    await user.clear(zip);
+    await user.type(zip, '90211');
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    const name = screen.getByLabelText(/name/i);
+    await user.type(name, 'son');
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(submitLead).toHaveBeenCalledTimes(1);
+  });
+
+  it('does send again when the contact details themselves change (#9)', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '90210' });
+    const user = userEvent.setup();
+    const phone = screen.getByLabelText(/phone/i);
+    await user.clear(phone);
+    await user.type(phone, '760-555-9999');
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(submitLead).toHaveBeenCalledTimes(2);
   });
 });
