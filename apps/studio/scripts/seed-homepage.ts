@@ -86,7 +86,7 @@ const homepage = {
           _key: 'pkg2',
           name: 'Silver',
           priceSedan: 220,
-          priceTruckSuv: 269.99,
+          priceTruckSuv: 270,
           duration: '~3 hr',
           description: 'Deep interior detailing plus machine waxing or sealant for lasting protection.',
           includes: [
@@ -230,7 +230,7 @@ const homepage = {
           _key: 'f1',
           question: 'How much does mobile detailing cost?',
           answer:
-            'Bronze starts at $120 for a sedan ($150 for a truck or SUV), Silver is $220/$269.99, and Gold is $275/$300. Pricing depends on vehicle size and package — see the Services section above for full details.',
+            'Bronze starts at $120 for a sedan ($150 for a truck or SUV), Silver is $220/$270, and Gold is $275/$300. Pricing depends on vehicle size and package — see the Services section above for full details.',
         },
         {
           _type: 'faqItem',

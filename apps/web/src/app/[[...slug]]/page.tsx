@@ -14,6 +14,7 @@ import { getSiteSettings } from '@/lib/sanity/queries/global';
 import { buildLocalBusinessJsonLd } from '@/lib/seo/localBusiness';
 import { serializeJsonLd } from '@/lib/seo/jsonLd';
 import { baseUrl } from '@/lib/seo/baseUrl';
+import { pageTitle } from '@/lib/seo/pageTitle';
 import { urlForImage } from '@/lib/sanity/image';
 
 function ogImagesFor(openGraphImage: { asset?: { _ref: string } } | null | undefined) {
@@ -62,7 +63,10 @@ export async function generateMetadata(props: { params: Promise<RouteParams> }):
     };
   }
 
-  const page = await getWebsitePageBySlug(params.slug!.join('/'));
+  const [page, siteSettings] = await Promise.all([
+    getWebsitePageBySlug(params.slug!.join('/')),
+    getSiteSettings(),
+  ]);
   if (!page) {
     return { title: 'Page not found' };
   }
@@ -72,7 +76,7 @@ export async function generateMetadata(props: { params: Promise<RouteParams> }):
   const images = ogImagesFor(page.seo?.openGraphImage);
 
   return {
-    title,
+    title: pageTitle(title, siteSettings?.siteName),
     description,
     alternates: { canonical: `${baseUrl}/${params.slug!.join('/')}` },
     robots: page.seo?.noIndex ? { index: false, follow: false } : undefined,

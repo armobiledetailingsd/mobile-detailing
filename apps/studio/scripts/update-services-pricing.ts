@@ -52,7 +52,7 @@ const packages = [
     _key: 'pkg2',
     name: 'Silver',
     priceSedan: 220,
-    priceTruckSuv: 269.99,
+    priceTruckSuv: 270,
     duration: '~3 hr',
     description: 'Deep interior detailing plus machine waxing or sealant for lasting protection.',
     includes: [
