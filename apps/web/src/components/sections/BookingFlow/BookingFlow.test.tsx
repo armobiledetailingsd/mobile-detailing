@@ -365,10 +365,12 @@ describe('resuming an in-progress booking', () => {
 
 describe('analytics events', () => {
   type DataLayerWindow = Window & { dataLayer?: unknown[] };
+  // Events are queued as gtag commands: ['event', name, params].
   const pushed = (name: string) =>
-    ((window as DataLayerWindow).dataLayer ?? []).filter(
-      (e) => (e as Record<string, unknown>).event === name,
-    );
+    ((window as DataLayerWindow).dataLayer ?? [])
+      .map((entry) => Array.from(entry as ArrayLike<unknown>))
+      .filter(([command, eventName]) => command === 'event' && eventName === name)
+      .map(([, , params]) => params);
 
   beforeEach(() => {
     delete (window as DataLayerWindow).dataLayer;
@@ -380,9 +382,7 @@ describe('analytics events', () => {
     await fillContact();
     scheduleViaCalendlyMessage();
     scheduleViaCalendlyMessage();
-    expect(pushed('schedule_appointment')).toEqual([
-      { event: 'schedule_appointment', package: 'silver' },
-    ]);
+    expect(pushed('schedule_appointment')).toEqual([{ package: 'silver' }]);
   });
 
   it('pushes open_calendly_direct when the visitor books in a new Calendly tab', async () => {
@@ -392,9 +392,7 @@ describe('analytics events', () => {
     link.addEventListener('click', (e) => e.preventDefault());
     const user = userEvent.setup();
     await user.click(link);
-    expect(pushed('open_calendly_direct')).toEqual([
-      { event: 'open_calendly_direct', package: 'gold' },
-    ]);
+    expect(pushed('open_calendly_direct')).toEqual([{ package: 'gold' }]);
   });
 });
 
@@ -457,7 +455,9 @@ describe('lead notification hardening', () => {
     const { container } = render(<BookingFlow {...PROPS} initialPackage="silver" />);
     const hp = container.querySelector('input[tabindex="-1"]') as HTMLInputElement;
     expect(hp).not.toBeNull();
-    expect(hp.name).not.toMatch(/company|organi[sz]ation|name|email|phone|tel|address|url|website/i);
+    expect(hp.name).not.toMatch(
+      /company|organi[sz]ation|name|email|phone|tel|address|url|website/i,
+    );
     expect(hp.getAttribute('autocomplete')).not.toBe('off');
     expect(screen.queryByLabelText(/company/i)).not.toBeInTheDocument();
   });
