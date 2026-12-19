@@ -1,11 +1,17 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { PortableText, type PortableTextBlock, type PortableTextComponents } from '@portabletext/react';
+import {
+  PortableText,
+  type PortableTextBlock,
+  type PortableTextComponents,
+} from '@portabletext/react';
 import { createDocDataAttribute } from '@/lib/sanity/dataAttribute';
 import { formatDate } from '@/lib/formatDate';
 import { urlForImage } from '@/lib/sanity/image';
-import { getAllBlogPostSlugs, getBlogPostBySlug } from '@/lib/sanity/queries/blog';
+import { RelatedGuides } from '@/components/organisms/RelatedGuides';
+import { pickGuides } from '@/lib/blog/pickGuides';
+import { getAllBlogPosts, getAllBlogPostSlugs, getBlogPostBySlug } from '@/lib/sanity/queries/blog';
 import { getSiteSettings } from '@/lib/sanity/queries/global';
 import { baseUrl } from '@/lib/seo/baseUrl';
 import { serializeJsonLd } from '@/lib/seo/jsonLd';
@@ -20,9 +26,7 @@ export async function generateStaticParams(): Promise<RouteParams[]> {
   return posts.map(({ slug }) => ({ slug }));
 }
 
-export async function generateMetadata(props: {
-  params: Promise<RouteParams>;
-}): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<RouteParams> }): Promise<Metadata> {
   const { slug } = await props.params;
   const post = await getBlogPostBySlug(slug);
   if (!post) {
@@ -121,8 +125,10 @@ export default async function BlogPostPage(props: { params: Promise<RouteParams>
   // Disabled only when explicitly false; missing field counts as enabled.
   if (settings?.blogEnabled === false) notFound();
 
-  const post = await getBlogPostBySlug(slug);
+  const [post, allPosts] = await Promise.all([getBlogPostBySlug(slug), getAllBlogPosts()]);
   if (!post) notFound();
+  // The posts after this one (wrapping), so every post is linked from others.
+  const moreGuides = pickGuides(allPosts, { count: 3, exclude: slug });
 
   const postUrl = `${baseUrl}/blog/${slug}`;
   const siteName = settings?.organizationLegalName ?? settings?.siteName;
@@ -153,59 +159,62 @@ export default async function BlogPostPage(props: { params: Promise<RouteParams>
   const date = formatDate(post.publishedAt);
 
   return (
-    <main
-      data-sanity={createDocDataAttribute(post).toString()}
-      style={{ maxWidth: 760, margin: '0 auto', padding: '48px 20px' }}
-    >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-      />
-      <article aria-labelledby="post-title">
-        <header style={{ marginBottom: 32 }}>
-          {date && (
-            <time
-              dateTime={post.publishedAt ?? undefined}
-              style={{ fontSize: 14, color: 'var(--text-muted, #9aa0a6)' }}
+    <>
+      <div
+        data-sanity={createDocDataAttribute(post).toString()}
+        style={{ maxWidth: 760, margin: '0 auto', padding: '48px 20px' }}
+      >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+        <article aria-labelledby="post-title">
+          <header style={{ marginBottom: 32 }}>
+            {date && (
+              <time
+                dateTime={post.publishedAt ?? undefined}
+                style={{ fontSize: 14, color: 'var(--text-muted, #9aa0a6)' }}
+              >
+                {date}
+              </time>
+            )}
+            <h1
+              id="post-title"
+              style={{ margin: '8px 0 0', fontSize: 'clamp(26px, 5vw, 38px)', lineHeight: 1.2 }}
             >
-              {date}
-            </time>
+              {post.title}
+            </h1>
+          </header>
+          {post.coverImage && (
+            <div
+              style={{
+                position: 'relative',
+                width: '100%',
+                aspectRatio: '16 / 9',
+                marginBottom: 32,
+                borderRadius: 'var(--radius-md)',
+                overflow: 'hidden',
+              }}
+            >
+              <Image
+                src={urlForImage(post.coverImage).width(1520).height(855).url()}
+                alt={post.coverImage.alt || post.title || ''}
+                fill
+                sizes="(max-width: 800px) 100vw, 760px"
+                style={{ objectFit: 'cover' }}
+                priority
+              />
+            </div>
           )}
-          <h1
-            id="post-title"
-            style={{ margin: '8px 0 0', fontSize: 'clamp(26px, 5vw, 38px)', lineHeight: 1.2 }}
-          >
-            {post.title}
-          </h1>
-        </header>
-        {post.coverImage && (
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              aspectRatio: '16 / 9',
-              marginBottom: 32,
-              borderRadius: 'var(--radius-md)',
-              overflow: 'hidden',
-            }}
-          >
-            <Image
-              src={urlForImage(post.coverImage).width(1520).height(855).url()}
-              alt={post.coverImage.alt || post.title || ''}
-              fill
-              sizes="(max-width: 800px) 100vw, 760px"
-              style={{ objectFit: 'cover' }}
-              priority
+          <div style={{ fontSize: 17, lineHeight: 1.7 }}>
+            <PortableText
+              value={(post.body ?? []) as unknown as PortableTextBlock[]}
+              components={portableTextComponents}
             />
           </div>
-        )}
-        <div style={{ fontSize: 17, lineHeight: 1.7 }}>
-          <PortableText
-            value={(post.body ?? []) as unknown as PortableTextBlock[]}
-            components={portableTextComponents}
-          />
-        </div>
-      </article>
-    </main>
+        </article>
+      </div>
+      <RelatedGuides posts={moreGuides} heading="More car care guides" eyebrow="Keep reading" />
+    </>
   );
 }

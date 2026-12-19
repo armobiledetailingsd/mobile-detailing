@@ -1,0 +1,1 @@
+export { RelatedGuides } from './RelatedGuides';
