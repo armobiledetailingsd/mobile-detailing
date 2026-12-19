@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORE_ZIPS } from '@/lib/booking/packages';
 import { BookingFlow } from './BookingFlow';
 
@@ -306,5 +306,40 @@ describe('resuming an in-progress booking', () => {
     render(<BookingFlow {...PROPS} initialPackage="gold" />);
     expect(await screen.findByText(/step 1 of 2/i)).toBeInTheDocument();
     expect(screen.getByText(/gold/i)).toBeInTheDocument();
+  });
+});
+
+describe('analytics events', () => {
+  type DataLayerWindow = Window & { dataLayer?: unknown[] };
+  const pushed = (name: string) =>
+    ((window as DataLayerWindow).dataLayer ?? []).filter(
+      (e) => (e as Record<string, unknown>).event === name,
+    );
+
+  beforeEach(() => {
+    delete (window as DataLayerWindow).dataLayer;
+    sessionStorage.clear();
+  });
+
+  it('pushes schedule_appointment once when Calendly reports a booking, even if the message repeats', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact();
+    scheduleViaCalendlyMessage();
+    scheduleViaCalendlyMessage();
+    expect(pushed('schedule_appointment')).toEqual([
+      { event: 'schedule_appointment', package: 'silver' },
+    ]);
+  });
+
+  it('pushes open_calendly_direct when the visitor books in a new Calendly tab', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="gold" />);
+    await fillContact();
+    const link = screen.getByRole('link', { name: /book directly on calendly/i });
+    link.addEventListener('click', (e) => e.preventDefault());
+    const user = userEvent.setup();
+    await user.click(link);
+    expect(pushed('open_calendly_direct')).toEqual([
+      { event: 'open_calendly_direct', package: 'gold' },
+    ]);
   });
 });
