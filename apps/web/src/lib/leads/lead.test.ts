@@ -7,7 +7,7 @@ const INPUT: LeadInput = {
   phone: '(760) 555-1234',
   zip: '92008',
   package: 'silver',
-  company: '',
+  honeypot: '',
 };
 
 const NOW = new Date('2026-12-19T17:30:00Z');
@@ -41,7 +41,7 @@ describe('validateLead', () => {
   });
 
   it('treats a filled honeypot field as spam', () => {
-    expect(validateLead({ ...INPUT, company: 'Acme SEO' })).toEqual({ ok: false, reason: 'spam' });
+    expect(validateLead({ ...INPUT, honeypot: 'Acme SEO' })).toEqual({ ok: false, reason: 'spam' });
   });
 
   it('trims and caps free-text fields', () => {
@@ -93,7 +93,7 @@ describe('sendLead', () => {
 
   it('does not send invalid or spam leads', async () => {
     const send = vi.fn();
-    expect(await sendLead({ ...INPUT, company: 'bot' }, { ...config, send })).toEqual({
+    expect(await sendLead({ ...INPUT, honeypot: 'bot' }, { ...config, send })).toEqual({
       ok: false,
       reason: 'spam',
     });
@@ -108,5 +108,31 @@ describe('sendLead', () => {
   it('reports a network failure instead of throwing', async () => {
     const send = vi.fn().mockRejectedValue(new Error('network down'));
     expect(await sendLead(INPUT, { ...config, send })).toEqual({ ok: false, reason: 'send_failed' });
+  });
+});
+
+describe('validateLead hardening', () => {
+  it('rejects a non-object payload instead of throwing (#6)', () => {
+    expect(validateLead(null as unknown as LeadInput)).toEqual({ ok: false, reason: 'invalid_payload' });
+    expect(validateLead('x' as unknown as LeadInput)).toEqual({ ok: false, reason: 'invalid_payload' });
+  });
+
+  it('does not throw on a non-string honeypot (#6)', () => {
+    expect(() => validateLead({ ...INPUT, honeypot: 1 as unknown as string })).not.toThrow();
+    expect(validateLead({ ...INPUT, honeypot: 1 as unknown as string })).toEqual({
+      ok: false,
+      reason: 'spam',
+    });
+  });
+
+  it('strips control characters and line breaks from the name (#5)', () => {
+    const result = validateLead({ ...INPUT, name: 'Sam\r\nBcc: x@evil.test\tJones\u0000' });
+    expect(result.ok && result.lead.name).toBe('Sam Bcc: x@evil.test Jones');
+  });
+
+  it('treats a name containing a link as spam (#5)', () => {
+    for (const name of ['Verify at http://evil.example', 'go to www.evil.example', 'evil.example/login now']) {
+      expect(validateLead({ ...INPUT, name })).toEqual({ ok: false, reason: 'spam' });
+    }
   });
 });

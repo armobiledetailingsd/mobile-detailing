@@ -2,15 +2,16 @@ import { normalizeUsPhone } from '@/lib/booking/contact';
 import { PACKAGES, isServiceableZip, type PackageSlug } from '@/lib/booking/packages';
 import { isValidEmail } from '@/lib/booking/urls';
 
-// What the booking form posts. `company` is a honeypot: hidden from people,
-// but naive bots fill every field, so a non-empty value means spam.
+// What the booking form posts. `honeypot` is hidden from people but naive
+// bots fill every field, so a non-empty value means spam. Its form field has
+// a meaningless name so browser autofill never fills it for real visitors.
 export type LeadInput = {
   name: string;
   email: string;
   phone: string;
   zip: string;
   package: string;
-  company?: string;
+  honeypot?: string;
 };
 
 export type Lead = {
@@ -23,6 +24,7 @@ export type Lead = {
 };
 
 export type LeadRejection =
+  | 'invalid_payload'
   | 'spam'
   | 'invalid_email'
   | 'invalid_phone'
@@ -32,12 +34,34 @@ export type LeadRejection =
 const MAX_NAME = 100;
 const MAX_EMAIL = 254;
 
+// Control characters (incl. CR/LF/tab) are replaced so a name can't break
+// the email's subject line or fake extra lines in the body.
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]+/g;
+// Real names don't contain links; this stops phishing text riding along in
+// a trusted "New lead" email.
+const LINK_PATTERN = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,}\//i;
+
+function cleanName(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(CONTROL_CHARS, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NAME);
+}
+
 // Server-side re-validation: the form validates too, but this runs behind a
-// public server action, so nothing from the client is trusted as-is.
+// public server action, so nothing from the client is trusted as-is,
+// including the payload's shape.
 export function validateLead(
-  input: LeadInput,
+  raw: unknown,
 ): { ok: true; lead: Lead } | { ok: false; reason: LeadRejection } {
-  if (input.company && input.company.trim() !== '') return { ok: false, reason: 'spam' };
+  if (!raw || typeof raw !== 'object') return { ok: false, reason: 'invalid_payload' };
+  const input = raw as Partial<Record<keyof LeadInput, unknown>>;
+
+  if (String(input.honeypot ?? '').trim() !== '') return { ok: false, reason: 'spam' };
+
+  const name = cleanName(input.name);
+  if (LINK_PATTERN.test(name)) return { ok: false, reason: 'spam' };
 
   const email = String(input.email ?? '').trim().slice(0, MAX_EMAIL);
   if (!isValidEmail(email)) return { ok: false, reason: 'invalid_email' };
@@ -54,7 +78,7 @@ export function validateLead(
   return {
     ok: true,
     lead: {
-      name: String(input.name ?? '').trim().slice(0, MAX_NAME),
+      name,
       email,
       phone,
       zip,
@@ -107,7 +131,7 @@ type SendFn = (payload: {
 }) => Promise<{ data: unknown; error: unknown }>;
 
 export async function sendLead(
-  input: LeadInput,
+  input: unknown,
   deps: { send: SendFn; to: string; from: string; now?: Date },
 ): Promise<{ ok: true } | { ok: false; reason: LeadRejection | 'send_failed' }> {
   const result = validateLead(input);
