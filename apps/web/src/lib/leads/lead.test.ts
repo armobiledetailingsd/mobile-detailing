@@ -59,7 +59,7 @@ describe('buildLeadEmail', () => {
     expect(subject).toBe('New lead: Sam Jones, Silver, 92008');
     expect(text).toContain('Phone: (760) 555-1234');
     expect(text).toContain('Email: sam@example.com');
-    expect(text).toContain('Package: Silver (Sedan $220 / Truck or SUV $269.99)');
+    expect(text).toContain('Package: Silver (Sedan $220 / Truck or SUV $270)');
     expect(text).toContain('ZIP: 92008 (in service area)');
     expect(text).toContain('Dec 19, 2026');
   });
