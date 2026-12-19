@@ -36,13 +36,13 @@ const homepage = {
     {
       _type: 'heroSection',
       _key: 'hero',
-      eyebrow: 'AR Mobile Detailing and Touch Up',
+      eyebrow: 'AR Mobile Detailing',
       headlineMain: 'Premium detailing,',
       headlineAccent: 'delivered to you.',
       body: 'San Diego mobile detailing from Alexander Reyes. We come to your home or office, no shop needed.',
       trustMarkers: [
         { _type: 'trustMarker', _key: 'tm1', icon: 'star', value: '5.0', label: 'on Google' },
-        { _type: 'trustMarker', _key: 'tm2', icon: 'check-circle', value: '140+', label: 'reviews' },
+        { _type: 'trustMarker', _key: 'tm2', icon: 'check-circle', value: 'Owner', label: 'operated' },
         { _type: 'trustMarker', _key: 'tm3', icon: 'shield', value: 'Fully', label: 'insured' },
         { _type: 'trustMarker', _key: 'tm4', icon: 'truck', value: 'We come', label: 'to you' },
       ],
@@ -52,7 +52,7 @@ const homepage = {
       _key: 'trust',
       items: [
         { _type: 'trustBarItem', _key: 'tb1', icon: 'star', value: '5.0 Rating', label: 'on Google' },
-        { _type: 'trustBarItem', _key: 'tb2', icon: 'check-circle', value: '140+ Reviews', label: 'verified customers' },
+        { _type: 'trustBarItem', _key: 'tb2', icon: 'check-circle', value: 'Owner-Operated', label: 'Alex details every car' },
         { _type: 'trustBarItem', _key: 'tb3', icon: 'shield', value: 'Fully Insured', label: 'licensed & bonded' },
         { _type: 'trustBarItem', _key: 'tb4', icon: 'truck', value: 'Mobile Service', label: 'we come to you' },
       ],
@@ -145,29 +145,10 @@ const homepage = {
       eyebrow: 'What customers say',
       heading: 'Trusted by North County San Diego drivers',
       rating: 5.0,
-      reviewCount: 140,
+      reviewCount: 10,
       quotes: [
-        {
-          _type: 'reviewQuote',
-          _key: 'r1',
-          quote: 'Absolutely incredible work. My car looks better than it did when I bought it. Will 100% be booking again.',
-          name: 'Marcus T.',
-          city: 'Carlsbad, CA',
-        },
-        {
-          _type: 'reviewQuote',
-          _key: 'r2',
-          quote: 'The convenience alone is worth it -- they came to my office while I worked. Car was spotless when I came down.',
-          name: 'Priya S.',
-          city: 'Oceanside, CA',
-        },
-        {
-          _type: 'reviewQuote',
-          _key: 'r3',
-          quote: "Best detail I've ever had. The paint correction looks amazing and the team was super professional.",
-          name: 'Jordan K.',
-          city: 'Vista, CA',
-        },
+        // Only quotes from verified Google reviews belong here. Placeholder
+        // testimonials were removed; see the FTC rule on fake reviews.
         {
           _type: 'reviewQuote',
           _key: 'r4',
@@ -184,7 +165,7 @@ const homepage = {
       body: "We serve North County San Diego and surrounding areas. If your zip isn't listed, reach out -- we may still be able to help.",
       towns: [
         'Carlsbad', 'Oceanside', 'Vista', 'San Marcos', 'Escondido',
-        'Encinitas', 'Solana Beach', 'Del Mar', 'Rancho Santa Fe', 'Fallbrook',
+        'Encinitas', 'Solana Beach', 'Del Mar', 'Rancho Santa Fe', 'Fallbrook', 'Poway',
       ],
     },
     {
@@ -219,7 +200,7 @@ const homepage = {
       phoneNumber: '+14429991980',
       phoneDisplay: '(442) 999-1980',
       trustItems: [
-        { _type: 'trustItem', _key: 'ti1', icon: 'star', text: '5.0 on Google (140+ reviews)' },
+        { _type: 'trustItem', _key: 'ti1', icon: 'star', text: '5.0 rating on Google' },
         { _type: 'trustItem', _key: 'ti2', icon: 'shield', text: 'Fully insured' },
         { _type: 'trustItem', _key: 'ti3', icon: 'check-circle', text: 'Satisfaction guaranteed' },
       ],

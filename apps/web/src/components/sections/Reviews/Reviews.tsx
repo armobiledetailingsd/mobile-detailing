@@ -1,8 +1,13 @@
 import { Icon } from '@/components/atoms/Icon';
+import { TrackedLink } from '@/components/atoms/TrackedLink';
 import type { HomepageQueryResult } from '@/sanity.types';
 
 type PageSection = NonNullable<NonNullable<HomepageQueryResult>['sections']>[number];
-export type ReviewsSectionProps = Extract<PageSection, { _type: 'reviewsSection' }>;
+export type ReviewsSectionProps = Extract<PageSection, { _type: 'reviewsSection' }> & {
+  // Sourced from site settings, not the section itself, so every page's
+  // reviews block links to the same Google Business Profile.
+  googleReviewsUrl?: string | null;
+};
 
 function Stars({ size = 16, label }: { size?: number; label?: string }) {
   return (
@@ -14,7 +19,13 @@ function Stars({ size = 16, label }: { size?: number; label?: string }) {
   );
 }
 
-export function Reviews({ eyebrow, heading, rating, reviewCount, quotes }: ReviewsSectionProps) {
+export function Reviews({
+  eyebrow,
+  heading,
+  rating,
+  quotes,
+  googleReviewsUrl,
+}: ReviewsSectionProps) {
   return (
     <section id="reviews" aria-labelledby="reviews-heading" className="bg-paper border-t border-line">
       <div className="max-w-[1200px] mx-auto py-20 px-6">
@@ -34,7 +45,7 @@ export function Reviews({ eyebrow, heading, rating, reviewCount, quotes }: Revie
           </div>
           <div
             role="img"
-            aria-label={`Rated ${rating} out of 5 stars · ${(reviewCount ?? 0).toLocaleString()} Google reviews`}
+            aria-label={`Rated ${rating} out of 5 stars on Google`}
             className="flex items-center gap-[10px]"
           >
             <Stars size={20} />
@@ -42,7 +53,7 @@ export function Reviews({ eyebrow, heading, rating, reviewCount, quotes }: Revie
               {rating}
             </span>
             <span aria-hidden="true" className="text-sm text-muted">
-              · {(reviewCount ?? 0).toLocaleString()} Google reviews
+              on Google
             </span>
           </div>
         </div>
@@ -68,6 +79,21 @@ export function Reviews({ eyebrow, heading, rating, reviewCount, quotes }: Revie
             </div>
           ))}
         </div>
+
+        {googleReviewsUrl && (
+          <div className="mt-8 flex justify-center">
+            <TrackedLink
+              href={googleReviewsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              event="view_google_reviews"
+              className="inline-flex items-center gap-2 font-sans font-semibold text-[15px] text-ink1 underline underline-offset-4 hover:text-ink2"
+            >
+              Read our reviews on Google
+              <Icon name="arrow-right" size={16} />
+            </TrackedLink>
+          </div>
+        )}
       </div>
     </section>
   );

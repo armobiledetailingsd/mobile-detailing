@@ -88,17 +88,26 @@ export default async function Page(props: { params: Promise<RouteParams> }) {
             dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
           />
         )}
-        <Sections sections={page.sections} />
+        <Sections
+          sections={page.sections}
+          googleReviewsUrl={siteSettings?.googleBusinessProfileUrl}
+        />
       </div>
     );
   }
 
-  const page = await getWebsitePageBySlug(params.slug!.join('/'));
+  const [page, siteSettings] = await Promise.all([
+    getWebsitePageBySlug(params.slug!.join('/')),
+    getSiteSettings(),
+  ]);
   if (!page) notFound();
 
   return (
     <div data-sanity={createDocDataAttribute(page).toString()}>
-      <Sections sections={page.sections} />
+      <Sections
+        sections={page.sections}
+        googleReviewsUrl={siteSettings?.googleBusinessProfileUrl}
+      />
     </div>
   );
 }
