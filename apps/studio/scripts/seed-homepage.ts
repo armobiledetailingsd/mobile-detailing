@@ -147,27 +147,8 @@ const homepage = {
       rating: 5.0,
       reviewCount: 10,
       quotes: [
-        {
-          _type: 'reviewQuote',
-          _key: 'r1',
-          quote: 'Absolutely incredible work. My car looks better than it did when I bought it. Will 100% be booking again.',
-          name: 'Marcus T.',
-          city: 'Carlsbad, CA',
-        },
-        {
-          _type: 'reviewQuote',
-          _key: 'r2',
-          quote: 'The convenience alone is worth it -- they came to my office while I worked. Car was spotless when I came down.',
-          name: 'Priya S.',
-          city: 'Oceanside, CA',
-        },
-        {
-          _type: 'reviewQuote',
-          _key: 'r3',
-          quote: "Best detail I've ever had. The paint correction looks amazing and the team was super professional.",
-          name: 'Jordan K.',
-          city: 'Vista, CA',
-        },
+        // Only quotes from verified Google reviews belong here. Placeholder
+        // testimonials were removed; see the FTC rule on fake reviews.
         {
           _type: 'reviewQuote',
           _key: 'r4',
