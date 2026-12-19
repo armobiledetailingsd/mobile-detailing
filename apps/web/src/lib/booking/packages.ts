@@ -51,6 +51,8 @@ export const CORE_ZIPS = new Set([
   '92067', '92091',
   // Fallbrook
   '92028',
+  // Poway
+  '92064',
 ]);
 
 // ZIPs here are serviceable but add a $25 travel fee. Move outlying ZIPs
