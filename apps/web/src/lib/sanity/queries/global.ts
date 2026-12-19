@@ -37,6 +37,7 @@ const siteSettingsQuery = groq`*[_id == $id && _type == "siteSettings"][0]{
   businessHours,
   socialFacebookUrl,
   socialInstagramUrl,
+  googleBusinessProfileUrl,
   blogEnabled,
   calendlyUrlBronze,
   calendlyUrlSilver,

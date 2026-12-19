@@ -17,9 +17,10 @@ type PageSection = NonNullable<NonNullable<HomepageQueryResult>['sections']>[num
 
 type SectionsProps = {
   sections: PageSection[] | null | undefined;
+  googleReviewsUrl?: string | null;
 };
 
-export function Sections({ sections }: SectionsProps) {
+export function Sections({ sections, googleReviewsUrl }: SectionsProps) {
   if (!sections || sections.length === 0) return null;
 
   return (
@@ -39,7 +40,7 @@ export function Sections({ sections }: SectionsProps) {
           case 'aboutSection':
             return <AboutSection key={section._key} {...section} />;
           case 'reviewsSection':
-            return <Reviews key={section._key} {...section} />;
+            return <Reviews key={section._key} {...section} googleReviewsUrl={googleReviewsUrl} />;
           case 'coverageSection':
             return <Coverage key={section._key} {...section} />;
           case 'depositCallout':

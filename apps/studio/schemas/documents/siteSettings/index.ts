@@ -105,6 +105,15 @@ export const siteSettings = defineType({
       group: 'organization',
     }),
     defineField({
+      name: 'googleBusinessProfileUrl',
+      title: 'Google Business Profile URL',
+      type: 'url',
+      description:
+        'Public link to the Google Business Profile (e.g. the "Share" link from Google Maps). Powers the "Read our reviews on Google" link and tells Google this site and the profile are the same business.',
+      validation: (Rule) => Rule.uri({ scheme: ['https'] }),
+      group: 'organization',
+    }),
+    defineField({
       name: 'blogEnabled',
       title: 'Blog enabled',
       type: 'boolean',

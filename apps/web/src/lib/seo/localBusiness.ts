@@ -143,7 +143,11 @@ export function buildLocalBusinessJsonLd({
     // here only once they're confirmed with the client — don't guess.
     paymentAccepted: 'Credit Card',
     currenciesAccepted: 'USD',
-    sameAs: [siteSettings?.socialFacebookUrl, siteSettings?.socialInstagramUrl].filter(
+    sameAs: [
+      siteSettings?.googleBusinessProfileUrl,
+      siteSettings?.socialFacebookUrl,
+      siteSettings?.socialInstagramUrl,
+    ].filter(
       (url): url is string => Boolean(url),
     ),
     areaServed: towns.map((town) => ({
