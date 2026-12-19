@@ -292,7 +292,8 @@ export function BookingFlow({
           {selectedPackage && (
             <p className="m-0 mb-5 text-[13px] text-steel">
               Package: <span className="text-platinum">{selectedPackage.name}</span> (
-              {selectedPackage.duration}){' '}
+              {selectedPackage.duration}) · Sedan ${selectedPackage.priceSedan} · Truck or SUV $
+              {selectedPackage.priceTruckSuv}{' '}
               <button
                 type="button"
                 onClick={() => setStep('package')}
@@ -495,11 +496,12 @@ export function BookingFlow({
       {step === 'pay' && (
         <>
           <h2 className="m-0 mb-3 font-sans font-semibold text-[22px] text-platinum">
-            You&apos;re booked! One last step.
+            Time picked. Pay your {depositAmount ? `${depositAmount} ` : ''}deposit to lock it in.
           </h2>
           <p className="m-0 mb-5 text-[15px] text-steel">
-            Use the same email (<span className="text-platinum">{email.trim()}</span>) so we can
-            match your payment to your booking.
+            The deposit comes off your total and is refundable with 24 hours&apos; notice. Use the
+            same email (<span className="text-platinum">{email.trim()}</span>) so we can match your
+            payment to your booking.
           </p>
           <Button
             href={buildStripeUrl(stripeDepositLink, email.trim())}
