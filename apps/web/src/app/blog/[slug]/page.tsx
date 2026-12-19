@@ -15,6 +15,7 @@ import { pickGuides } from '@/lib/blog/pickGuides';
 import { getAllBlogPosts, getAllBlogPostSlugs, getBlogPostBySlug } from '@/lib/sanity/queries/blog';
 import { getSiteSettings } from '@/lib/sanity/queries/global';
 import { baseUrl } from '@/lib/seo/baseUrl';
+import { pageTitle } from '@/lib/seo/pageTitle';
 import { serializeJsonLd } from '@/lib/seo/jsonLd';
 
 type RouteParams = { slug: string };
@@ -29,7 +30,7 @@ export async function generateStaticParams(): Promise<RouteParams[]> {
 
 export async function generateMetadata(props: { params: Promise<RouteParams> }): Promise<Metadata> {
   const { slug } = await props.params;
-  const post = await getBlogPostBySlug(slug);
+  const [post, siteSettings] = await Promise.all([getBlogPostBySlug(slug), getSiteSettings()]);
   if (!post) {
     return { title: 'Post not found' };
   }
@@ -38,7 +39,7 @@ export async function generateMetadata(props: { params: Promise<RouteParams> }):
   const ogImageUrl = ogImage ? urlForImage(ogImage).width(1200).height(630).url() : undefined;
 
   return {
-    title: post.seo?.metaTitle ?? post.title,
+    title: pageTitle(post.seo?.metaTitle ?? post.title, siteSettings?.siteName),
     description: post.seo?.metaDescription ?? post.excerpt ?? undefined,
     alternates: { canonical: `${baseUrl}/blog/${slug}` },
     robots: post.seo?.noIndex ? { index: false, follow: false } : undefined,
