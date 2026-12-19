@@ -10,6 +10,8 @@ type BlogPostCardProps = {
   coverImageUrl?: string;
   coverImageAlt?: string;
   publishedAt?: string;
+  /** h3 when the card sits under a section's own h2. */
+  headingLevel?: 'h2' | 'h3';
 };
 
 export function BlogPostCard({
@@ -19,8 +21,10 @@ export function BlogPostCard({
   coverImageUrl,
   coverImageAlt,
   publishedAt,
+  headingLevel = 'h2',
 }: BlogPostCardProps) {
   const date = formatDate(publishedAt);
+  const Heading = headingLevel;
 
   return (
     <Link href={`/blog/${slug}`} aria-label={title} className="no-underline text-inherit block">
@@ -42,7 +46,7 @@ export function BlogPostCard({
               {date}
             </time>
           )}
-          <h2 className="m-0 text-xl leading-[1.3]">{title}</h2>
+          <Heading className="m-0 text-xl leading-[1.3]">{title}</Heading>
           <p className="m-0 text-[15px] leading-[1.55] text-muted">{excerpt}</p>
         </div>
       </Card>
