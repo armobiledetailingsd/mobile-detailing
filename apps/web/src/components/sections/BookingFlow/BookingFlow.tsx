@@ -8,6 +8,7 @@ import { buildCalendlyUrl, buildStripeUrl, isTrustedCalendlyUrl, isValidEmail } 
 import { normalizeUsPhone } from '@/lib/booking/contact';
 import { trackEvent } from '@/lib/analytics/events';
 import { TrackedLink } from '@/components/atoms/TrackedLink';
+import { submitLead } from '@/app/book/actions';
 
 type Step = 'package' | 'contact' | 'schedule' | 'pay';
 
@@ -117,6 +118,10 @@ export function BookingFlow({
   const errorId = 'contact-form-error';
   const hasTrackedScheduleRef = useRef(false);
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Honeypot (see LeadInput.company) and the last lead sent, so resubmitting
+  // the same details (e.g. after "Change") doesn't email the owner twice.
+  const [company, setCompany] = useState('');
+  const lastLeadKeyRef = useRef<string | null>(null);
   const isPayingRef = useRef(false);
   const redirectResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -180,6 +185,25 @@ export function BookingFlow({
     };
   }, []);
 
+  // Fire-and-forget: a failed email must never block the visitor's booking.
+  function notifyOwner() {
+    const lead = {
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      zip: zip.trim().slice(0, 5),
+      package: selected ?? '',
+      company,
+    };
+    const key = JSON.stringify(lead);
+    if (lastLeadKeyRef.current === key) return;
+    lastLeadKeyRef.current = key;
+    submitLead(lead).catch(() => {
+      // Allow a retry on the next submit if this one didn't go through.
+      lastLeadKeyRef.current = null;
+    });
+  }
+
   function submitContact() {
     if (!isValidEmail(email.trim())) {
       setError('Please enter a valid email address.');
@@ -191,6 +215,9 @@ export function BookingFlow({
       setErrorField('phone');
       return;
     }
+    // Email + phone are valid, so this is a reachable lead: notify the owner
+    // now, before the ZIP check, because uncovered ZIPs are worth a text too.
+    notifyOwner();
     if (!isServiceableZip(zip.trim().slice(0, 5))) {
       setError('That ZIP is outside our usual area, but we may still be able to come out.');
       setErrorField('zip');
@@ -266,6 +293,20 @@ export function BookingFlow({
               submitContact();
             }}
           >
+            {/* Honeypot: off-screen and skipped by keyboard and screen readers. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+              <label>
+                Company
+                <input
+                  type="text"
+                  name="company"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                />
+              </label>
+            </div>
             <label className="flex flex-col gap-1 text-[13px] text-steel">
               Name
               <input

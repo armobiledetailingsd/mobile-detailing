@@ -2,7 +2,13 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORE_ZIPS } from '@/lib/booking/packages';
+import { submitLead } from '@/app/book/actions';
 import { BookingFlow } from './BookingFlow';
+
+// The real server action emails the owner via Resend; never call it in tests.
+vi.mock('@/app/book/actions', () => ({
+  submitLead: vi.fn().mockResolvedValue({ ok: true }),
+}));
 
 const PERSIST_DEBOUNCE_MS = 300;
 
@@ -389,5 +395,54 @@ describe('analytics events', () => {
     expect(pushed('open_calendly_direct')).toEqual([
       { event: 'open_calendly_direct', package: 'gold' },
     ]);
+  });
+});
+
+describe('lead notification', () => {
+  beforeEach(() => {
+    vi.mocked(submitLead).mockClear();
+    sessionStorage.clear();
+  });
+
+  it('sends the lead to the owner as soon as the contact step is submitted', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact();
+    expect(submitLead).toHaveBeenCalledTimes(1);
+    expect(submitLead).toHaveBeenCalledWith({
+      name: 'Sam Jones',
+      email: 'sam@example.com',
+      phone: '760-555-1234',
+      zip: GOOD_ZIP,
+      package: 'silver',
+      company: '',
+    });
+    expect(screen.getByText(/step 2 of 2/i)).toBeInTheDocument();
+  });
+
+  it('still sends the lead for an uncovered ZIP, since the owner may make the trip', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '90210' });
+    expect(submitLead).toHaveBeenCalledWith(expect.objectContaining({ zip: '90210' }));
+  });
+
+  it('does not send a lead when the phone or email is invalid', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ phone: '555-1234' });
+    expect(submitLead).not.toHaveBeenCalled();
+  });
+
+  it('does not send the same lead twice if the visitor resubmits unchanged details', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '90210' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(submitLead).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the visitor continue even if the lead email fails', async () => {
+    vi.mocked(submitLead).mockRejectedValueOnce(new Error('network down'));
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact();
+    expect(screen.getByText(/step 2 of 2/i)).toBeInTheDocument();
   });
 });
