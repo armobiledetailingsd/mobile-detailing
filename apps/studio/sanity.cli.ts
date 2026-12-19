@@ -16,7 +16,6 @@ export default defineCliConfig({
     dataset,
   },
   deployment: {
-    appId: 'zh77paslb9m5jkbcdbd77vf9',
     autoUpdates: true,
   },
 });
