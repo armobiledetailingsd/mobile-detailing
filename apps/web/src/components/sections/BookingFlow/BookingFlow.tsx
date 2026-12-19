@@ -339,6 +339,9 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline text-platinum"
+                // A booking made in the new tab never posts event_scheduled
+                // back to this page, so this click is the only signal we get.
+                onClick={() => trackEvent('open_calendly_direct', { package: selected ?? 'unknown' })}
               >
                 Book directly on Calendly
               </a>{' '}
