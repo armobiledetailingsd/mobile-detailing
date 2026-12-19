@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { Button } from '@/components/atoms/Button';
 import { Icon } from '@/components/atoms/Icon';
 import { PACKAGES, isServiceableZip, type PackageSlug } from '@/lib/booking/packages';
@@ -63,7 +63,6 @@ function clearPersistedState() {
 // unrecognized step (stale schema), data older than the max age, or a
 // package that doesn't match what this page load was asked to preselect.
 function readPersistedState(initialPackage?: PackageSlug): PersistedState | null {
-  if (typeof window === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
@@ -92,6 +91,55 @@ const INPUT_STYLE = {
   border: '1.5px solid rgba(255,255,255,0.15)',
 } as const;
 
+const CONTACT_FIELDS = ['name', 'email', 'phone', 'zip'] as const;
+type ContactField = (typeof CONTACT_FIELDS)[number];
+type ContactErrors = Partial<Record<ContactField, string>>;
+
+function validateContact(values: Record<ContactField, string>): ContactErrors {
+  const errors: ContactErrors = {};
+  if (!values.name.trim()) errors.name = 'Please enter your name.';
+  if (!isValidEmail(values.email.trim())) errors.email = 'Please enter a valid email address.';
+  if (!normalizeUsPhone(values.phone)) {
+    errors.phone = 'Please enter a valid phone number so we can reach you on the day.';
+  }
+  if (!/^\d{5}$/.test(values.zip.trim())) errors.zip = 'Please enter a 5-digit ZIP code.';
+  return errors;
+}
+
+type ContactInputProps = {
+  field: ContactField;
+  label: string;
+  error?: string;
+  onValueChange: (value: string) => void;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'>;
+
+function ContactInput({ field, label, error, onValueChange, ...inputProps }: ContactInputProps) {
+  const errorId = `contact-${field}-error`;
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-col gap-1 text-[13px] text-steel">
+        {label}
+        <input
+          id={`contact-${field}`}
+          name={field}
+          onChange={(e) => onValueChange(e.target.value)}
+          className={INPUT_CLASSES}
+          style={INPUT_STYLE}
+          aria-required="true"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          {...inputProps}
+        />
+      </label>
+      {error && (
+        <p id={errorId} className="m-0 text-[13px] text-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function BookingFlow({
   calendlyUrls,
   stripeDepositLink,
@@ -100,26 +148,33 @@ export function BookingFlow({
   initialPackage,
   initialZip,
 }: BookingFlowProps) {
-  // Read once, synchronously, before the first render — no restore effect,
-  // so there's no window where a later effect could clobber pending state.
-  const restoredRef = useRef<PersistedState | null | undefined>(undefined);
-  if (restoredRef.current === undefined) {
-    restoredRef.current = readPersistedState(initialPackage);
-  }
-  const restored = restoredRef.current;
-
-  const [step, setStep] = useState<Step>(restored?.step ?? (initialPackage ? 'contact' : 'package'));
-  const [selected, setSelected] = useState<PackageSlug | null>(
-    restored?.selected ?? initialPackage ?? null,
-  );
-  const [name, setName] = useState(restored?.name ?? '');
-  const [email, setEmail] = useState(restored?.email ?? '');
-  const [phone, setPhone] = useState(restored?.phone ?? '');
-  const [zip, setZip] = useState(initialZip || restored?.zip || '');
-  const [error, setError] = useState<string | null>(null);
-  const [errorField, setErrorField] = useState<'email' | 'phone' | 'zip' | null>(null);
+  const [step, setStep] = useState<Step>(initialPackage ? 'contact' : 'package');
+  const [selected, setSelected] = useState<PackageSlug | null>(initialPackage ?? null);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [zip, setZip] = useState(initialZip ?? '');
+  const [errors, setErrors] = useState<ContactErrors>({});
+  const [isOutsideArea, setIsOutsideArea] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const errorId = 'contact-form-error';
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Saved progress is applied after hydration, not in the useState
+  // initializers: the server can't see sessionStorage, so reading it during
+  // the first render makes the client HTML differ from the server's. A layout
+  // effect re-renders before paint, so the fresh flow never flashes.
+  useLayoutEffect(() => {
+    const saved = readPersistedState(initialPackage);
+    if (!saved) return;
+    setStep(saved.step);
+    setSelected(saved.selected ?? initialPackage ?? null);
+    setName(saved.name ?? '');
+    setEmail(saved.email ?? '');
+    setPhone(saved.phone ?? '');
+    if (!initialZip && saved.zip) setZip(saved.zip);
+    // Mount-only: the props are fixed for the life of the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const hasTrackedScheduleRef = useRef(false);
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Honeypot (see LeadInput.honeypot) and the contact (email + phone) last
@@ -137,7 +192,7 @@ export function BookingFlow({
   // the visible total shrinks to match — until the "Change" affordance sends
   // her back to the package step, at which point the flow is genuinely the
   // full one and numbering should reflect that again.
-  const packageStepVisitedRef = useRef(!initialPackage || restored?.step === 'package');
+  const packageStepVisitedRef = useRef(!initialPackage);
   if (step === 'package') packageStepVisitedRef.current = true;
   const stepOffset = initialPackage && !packageStepVisitedRef.current ? 1 : 0;
   const displayStep = BASE_STEP_NUMBER[step] - stepOffset;
@@ -214,33 +269,32 @@ export function BookingFlow({
       .catch(allowRetry);
   }
 
+  function clearFieldError(field: ContactField) {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
   function submitContact() {
-    if (!isValidEmail(email.trim())) {
-      setError('Please enter a valid email address.');
-      setErrorField('email');
+    const found = validateContact({ name, email, phone, zip });
+    setErrors(found);
+    setIsOutsideArea(false);
+    const firstInvalid = CONTACT_FIELDS.find((field) => found[field]);
+    if (firstInvalid) {
+      formRef.current?.querySelector<HTMLInputElement>(`#contact-${firstInvalid}`)?.focus();
       return;
     }
-    if (!normalizeUsPhone(phone)) {
-      setError('Please enter a valid phone number so we can reach you on the day.');
-      setErrorField('phone');
-      return;
-    }
-    if (!/^\d{5}$/.test(zip.trim())) {
-      setError('Please enter a 5-digit ZIP code.');
-      setErrorField('zip');
-      return;
-    }
-    // Email, phone and ZIP are well-formed, so this is a reachable lead:
+    // The contact details are well-formed, so this is a reachable lead:
     // notify the owner now, before the coverage check, because uncovered ZIPs
     // are worth a text too.
     notifyOwner();
     if (!isServiceableZip(zip.trim())) {
-      setError('That ZIP is outside our usual area, but we may still be able to come out.');
-      setErrorField('zip');
+      setIsOutsideArea(true);
       return;
     }
-    setError(null);
-    setErrorField(null);
     trackEvent('generate_lead', { package: selected ?? 'unknown' });
     setStep('schedule');
   }
@@ -304,6 +358,7 @@ export function BookingFlow({
             </p>
           )}
           <form
+            ref={formRef}
             className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
@@ -327,73 +382,63 @@ export function BookingFlow({
                 />
               </label>
             </div>
-            <label className="flex flex-col gap-1 text-[13px] text-steel">
-              Name
-              <input
-                id="contact-name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={INPUT_CLASSES}
-                style={INPUT_STYLE}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[13px] text-steel">
-              Email
-              <input
-                id="contact-email"
-                name="email"
-                type="text"
-                inputMode="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={INPUT_CLASSES}
-                style={INPUT_STYLE}
-                aria-invalid={errorField === 'email'}
-                aria-describedby={error ? errorId : undefined}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[13px] text-steel">
-              Phone
-              <input
-                id="contact-phone"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="(760) 555-1234"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className={INPUT_CLASSES}
-                style={INPUT_STYLE}
-                aria-invalid={errorField === 'phone'}
-                aria-describedby={error ? errorId : undefined}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[13px] text-steel">
-              ZIP code
-              <input
-                id="contact-zip"
-                name="zip"
-                type="text"
-                inputMode="numeric"
-                maxLength={5}
-                autoComplete="postal-code"
-                value={zip}
-                onChange={(e) => setZip(e.target.value)}
-                className={INPUT_CLASSES}
-                style={INPUT_STYLE}
-                aria-invalid={errorField === 'zip'}
-                aria-describedby={error ? errorId : undefined}
-              />
-            </label>
+            <ContactInput
+              field="name"
+              label="Name"
+              type="text"
+              autoComplete="name"
+              value={name}
+              error={errors.name}
+              onValueChange={(value) => {
+                setName(value);
+                clearFieldError('name');
+              }}
+            />
+            <ContactInput
+              field="email"
+              label="Email"
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              error={errors.email}
+              onValueChange={(value) => {
+                setEmail(value);
+                clearFieldError('email');
+              }}
+            />
+            <ContactInput
+              field="phone"
+              label="Phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="(760) 555-1234"
+              value={phone}
+              error={errors.phone}
+              onValueChange={(value) => {
+                setPhone(value);
+                clearFieldError('phone');
+              }}
+            />
+            <ContactInput
+              field="zip"
+              label="ZIP code"
+              type="text"
+              inputMode="numeric"
+              maxLength={5}
+              autoComplete="postal-code"
+              value={zip}
+              error={errors.zip}
+              onValueChange={(value) => {
+                setZip(value);
+                clearFieldError('zip');
+                setIsOutsideArea(false);
+              }}
+            />
 
-            {error && (
+            {isOutsideArea && (
               <div
-                id={errorId}
                 role="alert"
                 className="p-[12px_14px] rounded-input flex items-start gap-2"
                 style={{
@@ -403,21 +448,16 @@ export function BookingFlow({
               >
                 <Icon name="x" size={16} className="text-error shrink-0 mt-[2px]" />
                 <span className="text-[14px] text-error">
-                  {error}
-                  {errorField === 'zip' && /^\d{5}$/.test(zip.trim()) && (
-                    <>
-                      {' '}
-                      <TrackedLink
-                        href={`sms:${textPhoneNumber}`}
-                        event="click_to_text"
-                        eventParams={{ location: 'booking_zip_fallback' }}
-                        className="underline font-semibold text-platinum"
-                      >
-                        Text us
-                      </TrackedLink>{' '}
-                      and we&apos;ll let you know.
-                    </>
-                  )}
+                  That ZIP is outside our usual area, but we may still be able to come out.{' '}
+                  <TrackedLink
+                    href={`sms:${textPhoneNumber}`}
+                    event="click_to_text"
+                    eventParams={{ location: 'booking_zip_fallback' }}
+                    className="underline font-semibold text-platinum"
+                  >
+                    Text us
+                  </TrackedLink>{' '}
+                  and we&apos;ll let you know.
                 </span>
               </div>
             )}
