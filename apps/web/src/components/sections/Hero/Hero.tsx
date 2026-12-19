@@ -2,12 +2,23 @@ import type { HomepageQueryResult } from '@/sanity.types';
 import type { IconName } from '@/components/atoms/Icon';
 import { Icon } from '@/components/atoms/Icon';
 import { Button } from '@/components/atoms/Button';
+import { DEFAULT_PHONE_E164 } from '@/lib/booking/contact';
 import { BookingCTA } from './BookingCTA';
 
 type PageSection = NonNullable<NonNullable<HomepageQueryResult>['sections']>[number];
-export type HeroSectionProps = Extract<PageSection, { _type: 'heroSection' }>;
+export type HeroSectionProps = Extract<PageSection, { _type: 'heroSection' }> & {
+  // From site settings (not the section) so every page texts the same number.
+  phoneNumber?: string | null;
+};
 
-export function Hero({ eyebrow, headlineMain, headlineAccent, body, trustMarkers }: HeroSectionProps) {
+export function Hero({
+  eyebrow,
+  headlineMain,
+  headlineAccent,
+  body,
+  trustMarkers,
+  phoneNumber,
+}: HeroSectionProps) {
   return (
     <section id="top" aria-labelledby="hero-heading" className="bg-ink1 relative overflow-hidden">
       {/* Subtle metal shimmer backdrop */}
@@ -73,7 +84,7 @@ export function Hero({ eyebrow, headlineMain, headlineAccent, body, trustMarkers
         </div>
 
         {/* Right column — booking card */}
-        <BookingCTA />
+        <BookingCTA phoneNumber={phoneNumber || DEFAULT_PHONE_E164} />
       </div>
     </section>
   );

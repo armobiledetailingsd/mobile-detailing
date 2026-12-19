@@ -5,14 +5,21 @@ import { Button } from '@/components/atoms/Button';
 import { Icon } from '@/components/atoms/Icon';
 import { PACKAGES, isServiceableZip, type PackageSlug } from '@/lib/booking/packages';
 import { buildCalendlyUrl, buildStripeUrl, isTrustedCalendlyUrl, isValidEmail } from '@/lib/booking/urls';
+import { normalizeUsPhone } from '@/lib/booking/contact';
 import { trackEvent } from '@/lib/analytics/events';
+import { TrackedLink } from '@/components/atoms/TrackedLink';
+import { submitLead } from '@/app/book/actions';
 
 type Step = 'package' | 'contact' | 'schedule' | 'pay';
 
 type BookingFlowProps = {
   calendlyUrls: Partial<Record<PackageSlug, string>>;
   stripeDepositLink: string;
+  // E.164, used for the text-us fallback when a ZIP isn't covered.
+  textPhoneNumber: string;
   initialPackage?: PackageSlug;
+  // Carried over from the hero ZIP check (/book?zip=) so it isn't asked twice.
+  initialZip?: string;
 };
 
 // "schedule" and "pay" share a display number: picking a time and paying the
@@ -35,6 +42,7 @@ type PersistedState = {
   selected: PackageSlug | null;
   name: string;
   email: string;
+  phone: string;
   zip: string;
   savedAt: number;
 };
@@ -81,7 +89,13 @@ const INPUT_STYLE = {
   border: '1.5px solid rgba(255,255,255,0.15)',
 } as const;
 
-export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }: BookingFlowProps) {
+export function BookingFlow({
+  calendlyUrls,
+  stripeDepositLink,
+  textPhoneNumber,
+  initialPackage,
+  initialZip,
+}: BookingFlowProps) {
   // Read once, synchronously, before the first render — no restore effect,
   // so there's no window where a later effect could clobber pending state.
   const restoredRef = useRef<PersistedState | null | undefined>(undefined);
@@ -96,13 +110,18 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
   );
   const [name, setName] = useState(restored?.name ?? '');
   const [email, setEmail] = useState(restored?.email ?? '');
-  const [zip, setZip] = useState(restored?.zip ?? '');
+  const [phone, setPhone] = useState(restored?.phone ?? '');
+  const [zip, setZip] = useState(initialZip || restored?.zip || '');
   const [error, setError] = useState<string | null>(null);
-  const [errorField, setErrorField] = useState<'email' | 'zip' | null>(null);
+  const [errorField, setErrorField] = useState<'email' | 'phone' | 'zip' | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const errorId = 'contact-form-error';
   const hasTrackedScheduleRef = useRef(false);
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Honeypot (see LeadInput.honeypot) and the contact (email + phone) last
+  // emailed to the owner: corrections to name, ZIP or package don't re-send.
+  const [honeypot, setHoneypot] = useState('');
+  const lastLeadKeyRef = useRef<string | null>(null);
   const isPayingRef = useRef(false);
   const redirectResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -149,7 +168,7 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
     if (persistTimeoutRef.current) clearTimeout(persistTimeoutRef.current);
     persistTimeoutRef.current = setTimeout(() => {
       try {
-        const state: PersistedState = { step, selected, name, email, zip, savedAt: Date.now() };
+        const state: PersistedState = { step, selected, name, email, phone, zip, savedAt: Date.now() };
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
         // Best-effort persistence; losing it just means no resume-on-reload.
@@ -158,7 +177,7 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
     return () => {
       if (persistTimeoutRef.current) clearTimeout(persistTimeoutRef.current);
     };
-  }, [step, selected, name, email, zip]);
+  }, [step, selected, name, email, phone, zip]);
 
   useEffect(() => {
     return () => {
@@ -166,14 +185,53 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
     };
   }, []);
 
+  // Fire-and-forget: a failed email must never block the visitor's booking.
+  function notifyOwner() {
+    const lead = {
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      zip: zip.trim().slice(0, 5),
+      package: selected ?? '',
+      honeypot,
+    };
+    const key = `${lead.email.toLowerCase()}|${normalizeUsPhone(lead.phone)}`;
+    if (lastLeadKeyRef.current === key) return;
+    lastLeadKeyRef.current = key;
+    // Allow a retry on the next submit if this one wasn't delivered, whether
+    // the server reported it (ok: false) or the request itself failed.
+    const allowRetry = () => {
+      if (lastLeadKeyRef.current === key) lastLeadKeyRef.current = null;
+    };
+    submitLead(lead)
+      .then((result) => {
+        if (!result?.ok) allowRetry();
+      })
+      .catch(allowRetry);
+  }
+
   function submitContact() {
     if (!isValidEmail(email.trim())) {
       setError('Please enter a valid email address.');
       setErrorField('email');
       return;
     }
-    if (!isServiceableZip(zip.trim().slice(0, 5))) {
-      setError("Sorry, we don't cover that ZIP yet.");
+    if (!normalizeUsPhone(phone)) {
+      setError('Please enter a valid phone number so we can reach you on the day.');
+      setErrorField('phone');
+      return;
+    }
+    if (!/^\d{5}$/.test(zip.trim())) {
+      setError('Please enter a 5-digit ZIP code.');
+      setErrorField('zip');
+      return;
+    }
+    // Email, phone and ZIP are well-formed, so this is a reachable lead:
+    // notify the owner now, before the coverage check, because uncovered ZIPs
+    // are worth a text too.
+    notifyOwner();
+    if (!isServiceableZip(zip.trim())) {
+      setError('That ZIP is outside our usual area, but we may still be able to come out.');
       setErrorField('zip');
       return;
     }
@@ -247,6 +305,23 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
               submitContact();
             }}
           >
+            {/* Honeypot: off-screen and skipped by keyboard and screen readers. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+              {/* Meaningless name/label and an unrecognized autocomplete token, so
+                  autofill and password managers never fill it for real people
+                  (Chrome ignores autocomplete="off"). */}
+              <label>
+                Leave blank
+                <input
+                  type="text"
+                  name="hp_x9"
+                  tabIndex={-1}
+                  autoComplete="hp-ignore"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </label>
+            </div>
             <label className="flex flex-col gap-1 text-[13px] text-steel">
               Name
               <input
@@ -277,6 +352,23 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
               />
             </label>
             <label className="flex flex-col gap-1 text-[13px] text-steel">
+              Phone
+              <input
+                id="contact-phone"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(760) 555-1234"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={INPUT_CLASSES}
+                style={INPUT_STYLE}
+                aria-invalid={errorField === 'phone'}
+                aria-describedby={error ? errorId : undefined}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[13px] text-steel">
               ZIP code
               <input
                 id="contact-zip"
@@ -298,14 +390,30 @@ export function BookingFlow({ calendlyUrls, stripeDepositLink, initialPackage }:
               <div
                 id={errorId}
                 role="alert"
-                className="p-[12px_14px] rounded-input flex items-center gap-2"
+                className="p-[12px_14px] rounded-input flex items-start gap-2"
                 style={{
                   background: 'rgba(240,68,56,0.10)',
                   border: '1px solid rgba(240,68,56,0.25)',
                 }}
               >
-                <Icon name="x" size={16} className="text-error shrink-0" />
-                <span className="text-[14px] text-error">{error}</span>
+                <Icon name="x" size={16} className="text-error shrink-0 mt-[2px]" />
+                <span className="text-[14px] text-error">
+                  {error}
+                  {errorField === 'zip' && /^\d{5}$/.test(zip.trim()) && (
+                    <>
+                      {' '}
+                      <TrackedLink
+                        href={`sms:${textPhoneNumber}`}
+                        event="click_to_text"
+                        eventParams={{ location: 'booking_zip_fallback' }}
+                        className="underline font-semibold text-platinum"
+                      >
+                        Text us
+                      </TrackedLink>{' '}
+                      and we&apos;ll let you know.
+                    </>
+                  )}
+                </span>
               </div>
             )}
 

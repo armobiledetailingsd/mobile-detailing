@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BookingFlow } from '@/components/sections/BookingFlow';
 import { resolvePackageSlug } from '@/lib/booking/packages';
+import { DEFAULT_PHONE_E164, parseZipParam } from '@/lib/booking/contact';
 import { getSiteSettings } from '@/lib/sanity/queries/global';
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 type BookPageProps = {
-  searchParams: Promise<{ package?: string }>;
+  searchParams: Promise<{ package?: string; zip?: string | string[] }>;
 };
 
 export default async function BookPage({ searchParams }: BookPageProps) {
@@ -27,6 +28,7 @@ export default async function BookPage({ searchParams }: BookPageProps) {
 
   // Invalid or missing ?package= values fall back to the in-flow picker.
   const initialPackage = resolvePackageSlug(params.package) ?? undefined;
+  const initialZip = parseZipParam(params.zip);
 
   return (
     <main className="min-h-screen bg-ink1 px-6 py-16">
@@ -44,7 +46,9 @@ export default async function BookPage({ searchParams }: BookPageProps) {
             gold: settings.calendlyUrlGold ?? undefined,
           }}
           stripeDepositLink={settings.stripeDepositLink}
+          textPhoneNumber={settings.phoneNumber || DEFAULT_PHONE_E164}
           initialPackage={initialPackage}
+          initialZip={initialZip}
         />
       </div>
     </main>

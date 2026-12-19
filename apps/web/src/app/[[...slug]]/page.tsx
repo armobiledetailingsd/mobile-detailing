@@ -91,6 +91,7 @@ export default async function Page(props: { params: Promise<RouteParams> }) {
         <Sections
           sections={page.sections}
           googleReviewsUrl={siteSettings?.googleBusinessProfileUrl}
+          phoneNumber={siteSettings?.phoneNumber}
         />
       </div>
     );
@@ -107,6 +108,7 @@ export default async function Page(props: { params: Promise<RouteParams> }) {
       <Sections
         sections={page.sections}
         googleReviewsUrl={siteSettings?.googleBusinessProfileUrl}
+        phoneNumber={siteSettings?.phoneNumber}
       />
     </div>
   );

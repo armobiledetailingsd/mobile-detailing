@@ -18,9 +18,10 @@ type PageSection = NonNullable<NonNullable<HomepageQueryResult>['sections']>[num
 type SectionsProps = {
   sections: PageSection[] | null | undefined;
   googleReviewsUrl?: string | null;
+  phoneNumber?: string | null;
 };
 
-export function Sections({ sections, googleReviewsUrl }: SectionsProps) {
+export function Sections({ sections, googleReviewsUrl, phoneNumber }: SectionsProps) {
   if (!sections || sections.length === 0) return null;
 
   return (
@@ -30,7 +31,7 @@ export function Sections({ sections, googleReviewsUrl }: SectionsProps) {
           case 'richText':
             return <RichText key={section._key} body={section.body} />;
           case 'heroSection':
-            return <Hero key={section._key} {...section} />;
+            return <Hero key={section._key} {...section} phoneNumber={phoneNumber} />;
           case 'trustBar':
             return <TrustBar key={section._key} {...section} />;
           case 'servicesSection':
