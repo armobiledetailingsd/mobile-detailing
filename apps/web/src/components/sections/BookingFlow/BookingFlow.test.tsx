@@ -19,6 +19,7 @@ const PROPS = {
     gold: 'https://calendly.com/ar-detailing/gold-detail',
   },
   stripeDepositLink: 'https://buy.stripe.com/test_abc123',
+  textPhoneNumber: '+14429991980',
 };
 
 const GOOD_ZIP = [...CORE_ZIPS][0] as string;
@@ -28,11 +29,19 @@ async function pickPackage(name = /silver/i) {
   await user.click(screen.getByRole('button', { name }));
 }
 
-async function fillContact(overrides: { email?: string; zip?: string } = {}) {
+// zip: null leaves the ZIP field untouched (e.g. when it was prefilled).
+async function fillContact(
+  overrides: { email?: string; phone?: string; zip?: string | null } = {},
+) {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText(/name/i), 'Sam Jones');
   await user.type(screen.getByLabelText(/email/i), overrides.email ?? 'sam@example.com');
-  await user.type(screen.getByLabelText(/zip/i), overrides.zip ?? GOOD_ZIP);
+  if (overrides.phone !== '') {
+    await user.type(screen.getByLabelText(/phone/i), overrides.phone ?? '760-555-1234');
+  }
+  if (overrides.zip !== null) {
+    await user.type(screen.getByLabelText(/zip/i), overrides.zip ?? GOOD_ZIP);
+  }
   await user.click(screen.getByRole('button', { name: /continue/i }));
 }
 
@@ -88,7 +97,7 @@ describe('BookingFlow contact step', () => {
   it('blocks progress on an unserviceable ZIP', async () => {
     render(<BookingFlow {...PROPS} initialPackage="silver" />);
     await fillContact({ zip: '00000' });
-    expect(screen.getByText(/don't cover that zip/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/outside our usual area/i);
     expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
   });
 
@@ -103,6 +112,45 @@ describe('BookingFlow contact step', () => {
     expect(emailInput).toHaveAttribute('aria-describedby', alert.id);
     expect(zipInput).toHaveAttribute('aria-invalid', 'false');
     expect(zipInput).toHaveAttribute('aria-describedby', alert.id);
+  });
+
+  it('requires a phone number', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ phone: '' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/valid phone/i);
+    expect(screen.getByLabelText(/phone/i)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
+  });
+
+  it('blocks progress on an invalid phone number', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ phone: '555-1234' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/valid phone/i);
+    expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
+  });
+
+  it('uses a phone-friendly input', () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    const phone = screen.getByLabelText(/phone/i);
+    expect(phone).toHaveAttribute('type', 'tel');
+    expect(phone).toHaveAttribute('autocomplete', 'tel');
+  });
+
+  it('prefills the ZIP carried over from the hero check', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" initialZip={GOOD_ZIP} />);
+    expect(screen.getByLabelText(/zip/i)).toHaveValue(GOOD_ZIP);
+    await fillContact({ zip: null });
+    expect(screen.getByText(/step 2 of 2/i)).toBeInTheDocument();
+  });
+
+  it('offers a text-us fallback instead of a dead end for an uncovered ZIP', async () => {
+    render(<BookingFlow {...PROPS} initialPackage="silver" />);
+    await fillContact({ zip: '00000' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/may still be able to come out/i);
+    expect(screen.getByRole('link', { name: /text us/i })).toHaveAttribute(
+      'href',
+      'sms:+14429991980',
+    );
   });
 });
 
