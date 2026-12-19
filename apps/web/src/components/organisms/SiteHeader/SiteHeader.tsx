@@ -117,7 +117,7 @@ export function SiteHeader({ navigation, siteName, logo, phoneNumber, phoneDispl
             event="click_to_call"
             eventParams={{ location: 'header' }}
             aria-label={`Call ${phoneLabel}`}
-            className="flex lg:hidden items-center justify-center text-platinum p-1"
+            className="flex lg:hidden items-center justify-center text-platinum min-w-11 min-h-11"
           >
             <Icon name="phone" size={20} />
           </TrackedLink>
@@ -126,7 +126,7 @@ export function SiteHeader({ navigation, siteName, logo, phoneNumber, phoneDispl
             aria-label="Open menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
-            className="flex lg:hidden bg-transparent border-0 cursor-pointer text-platinum p-1"
+            className="flex lg:hidden items-center justify-center bg-transparent border-0 cursor-pointer text-platinum min-w-11 min-h-11"
           >
             <Icon name="menu" size={22} />
           </button>
@@ -153,7 +153,7 @@ export function SiteHeader({ navigation, siteName, logo, phoneNumber, phoneDispl
             <button
               aria-label="Close menu"
               onClick={closeMenu}
-              className="bg-transparent border-0 cursor-pointer text-platinum"
+              className="flex items-center justify-center bg-transparent border-0 cursor-pointer text-platinum min-w-11 min-h-11"
             >
               <Icon name="x" size={22} />
             </button>
