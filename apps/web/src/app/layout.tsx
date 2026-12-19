@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Outfit } from 'next/font/google';
+import localFont from 'next/font/local';
 import { draftMode } from 'next/headers';
 import { VisualEditing } from 'next-sanity/visual-editing';
 import { Analytics } from '@vercel/analytics/next';
@@ -19,9 +19,9 @@ import { SiteFooter } from '@/components/organisms/SiteFooter';
 import { MobileBookingBar } from '@/components/organisms/MobileBookingBar';
 import './globals.css';
 
-const outfit = Outfit({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
+const outfit = localFont({
+  src: './fonts/Outfit-Variable.woff2',
+  weight: '100 900',
   variable: '--font-sans',
   display: 'swap',
 });
